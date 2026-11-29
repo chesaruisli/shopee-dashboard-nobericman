@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Keuangan Shopee Multi-Toko</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            shopee: {
+              50: '#fff5f2',
+              100: '#ffe8e2',
+              200: '#ffd5ca',
+              500: '#ee4d2d',
+              600: '#d73211',
+              700: '#b42207',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-3">
+        <div class="bg-shopee-500 text-white p-2.5 rounded-xl shadow-md shadow-shopee-500/20">
+          <i data-lucide="store" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-xl text-slate-900 tracking-tight">Dashboard Shopee Multi-Toko</h1>
+            <span id="connection-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+              Mode Simulasi
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">Monitoring Omset, Potongan Shopee, HPP & Laba Bersih Real-Time</p>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2.5 w-full md:w-auto justify-end">
+        <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors border border-slate-200">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          Export CSV
+        </button>
+        <button onclick="openApiModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-shopee-500 hover:bg-shopee-600 rounded-lg transition-colors shadow-sm shadow-shopee-500/30">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          Pengaturan API
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- FILTER BAR -->
+    <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+          <i data-lucide="filter" class="w-4 h-4 text-shopee-500"></i>
+          <span>Filter Data Transaksi</span>
+        </div>
+        
+        <!-- Preset Date Buttons -->
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="text-slate-400 mr-1">Preset:</span>
+          <button onclick="setDatePreset(7)" class="px-2.5 py-1 bg-slate-100 hover:bg-shopee-50 hover:text-shopee-600 rounded-md font-medium transition-colors text-slate-600">7 Hari</button>
+          <button onclick="setDatePreset(30)" class="px-2.5 py-1 bg-slate-100 hover:bg-shopee-50 hover:text-shopee-600 rounded-md font-medium transition-colors text-slate-600">30 Hari</button>
+          <button onclick="setDatePreset('all')" class="px-2.5 py-1 bg-slate-100 hover:bg-shopee-50 hover:text-shopee-600 rounded-md font-medium transition-colors text-slate-600">Semua</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Filter Toko -->
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Pilih Toko</label>
+          <select id="filter-store" onchange="applyFilters()" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-shopee-500/20 focus:border-shopee-500">
+            <option value="ALL">Semua Toko</option>
+          </select>
+        </div>
+
+        <!-- Filter Status Pesanan -->
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Status Pesanan</label>
+          <select id="filter-status" onchange="applyFilters()" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-shopee-500/20 focus:border-shopee-500">
+            <option value="ALL">Semua Status (Excl. Cancelled)</option>
+            <option value="COMPLETED">COMPLETED (Selesai)</option>
+            <option value="SHIPPED">SHIPPED (Dikirim)</option>
+            <option value="PROCESSED">PROCESSED (Diproses)</option>
+            <option value="CANCELLED">CANCELLED (Dibatalkan)</option>
+          </select>
+        </div>
+
+        <!-- Filter Tanggal Mulai -->
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Tanggal Mulai</label>
+          <input type="date" id="filter-start-date" onchange="applyFilters()" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-shopee-500/20 focus:border-shopee-500">
+        </div>
+
+        <!-- Filter Tanggal Akhir -->
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Tanggal Akhir</label>
+          <input type="date" id="filter-end-date" onchange="applyFilters()" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-shopee-500/20 focus:border-shopee-500">
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI SUMMARY CARDS (6 CARDS) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      
+      <!-- Card 1: Omset Kotor -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Omset Kotor</span>
+          <div class="p-2 bg-blue-50 text-blue-600 rounded-lg">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="kpi-omset" class="text-lg font-bold text-slate-900">Rp 0</div>
+        <div class="mt-1 text-[11px] text-slate-500 flex items-center justify-between">
+          <span>Order: <strong id="kpi-total-orders" class="text-slate-700">0</strong></span>
+          <span>Qty: <strong id="kpi-total-qty" class="text-slate-700">0</strong></span>
+        </div>
+      </div>
+
+      <!-- Card 2: Potongan Shopee -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Potongan Shopee</span>
+          <div class="p-2 bg-orange-50 text-orange-600 rounded-lg">
+            <i data-lucide="receipt-cut-off" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="kpi-potongan" class="text-lg font-bold text-slate-900">Rp 0</div>
+        <div class="mt-1 text-[11px] text-slate-500">
+          Biaya Admin, Layanan & Voucher (<span id="kpi-potongan-pct" class="font-semibold text-orange-600">0%</span>)
+        </div>
+      </div>
+
+      <!-- Card 3: Dana Cair (Escrow) -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Dana Cair (Escrow)</span>
+          <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+            <i data-lucide="wallet" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="kpi-escrow" class="text-lg font-bold text-emerald-700">Rp 0</div>
+        <div class="mt-1 text-[11px] text-slate-500">
+          Dana Bersih Masuk Rekening
+        </div>
+      </div>
+
+      <!-- Card 4: Total HPP -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Total HPP & Packing</span>
+          <div class="p-2 bg-purple-50 text-purple-600 rounded-lg">
+            <i data-lucide="box" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="kpi-hpp" class="text-lg font-bold text-slate-900">Rp 0</div>
+        <div class="mt-1 text-[11px] text-slate-500">
+          Modal Produk + Bahan Packing
+        </div>
+      </div>
+
+      <!-- Card 5: Biaya Iklan & Ops -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Biaya Iklan & Ops</span>
+          <div class="p-2 bg-rose-50 text-rose-600 rounded-lg">
+            <i data-lucide="megaphone" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="kpi-biaya-lain" class="text-lg font-bold text-slate-900">Rp 0</div>
+        <div class="mt-1 text-[11px] text-slate-500">
+          Shopee Ads + Operasional
+        </div>
+      </div>
+
+      <!-- Card 6: Laba Bersih / Net Profit -->
+      <div id="card-laba-bersih" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-500">Laba Bersih (Net)</span>
+          <div id="icon-laba-bg" class="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div id="kpi-laba-bersih" class="text-lg font-bold text-emerald-600">Rp 0</div>
+        <div class="mt-1 text-[11px] text-slate-500">
+          Net Margin: <strong id="kpi-margin-pct" class="text-emerald-600">0%</strong>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- CHARTS SECTION -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- Main Combo Chart (2/3 width) -->
+      <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800">Tren Omset, Dana Cair & Laba Harian</h3>
+            <p class="text-xs text-slate-500">Pergerakan transaksi dan profitabilitas harian</p>
+          </div>
+        </div>
+        <div class="h-72 w-full relative">
+          <canvas id="chart-trend"></canvas>
+        </div>
+      </div>
+
+      <!-- Donut Breakdown Chart (1/3 width) -->
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+          <h3 class="font-bold text-sm text-slate-800 mb-1">Komposisi Biaya & Laba</h3>
+          <p class="text-xs text-slate-500 mb-4">Alokasi omset kotor ke setiap pos biaya</p>
+          <div class="h-56 w-full relative flex items-center justify-center">
+            <canvas id="chart-breakdown"></canvas>
+          </div>
+        </div>
+        <div id="breakdown-legend-info" class="mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500 text-center">
+          Persentase dihitung dari total omset kotor terfilter.
+        </div>
+      </div>
+
+    </section>
+
+    <!-- STORE COMPARISON BAR CHART -->
+    <section class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="font-bold text-sm text-slate-800">Performa Perbandingan Antar-Toko</h3>
+          <p class="text-xs text-slate-500">Perbandingan Omset Kotor vs Laba Bersih yang dihasilkan setiap toko</p>
+        </div>
+      </div>
+      <div class="h-64 w-full relative">
+        <canvas id="chart-stores"></canvas>
+      </div>
+    </section>
+
+    <!-- TABBED DETAIL SECTION -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      
+      <!-- TAB NAVIGATION HEADER -->
+      <div class="border-b border-slate-200 bg-slate-50/50 px-4 pt-3 flex flex-wrap gap-2">
+        <button id="tab-btn-1" onclick="switchTab(1)" class="tab-btn px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 border-shopee-500 text-shopee-600 bg-white shadow-sm flex items-center gap-1.5">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          Ringkasan Per Toko
+        </button>
+        <button id="tab-btn-2" onclick="switchTab(2)" class="tab-btn px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 flex items-center gap-1.5">
+          <i data-lucide="list-ordered" class="w-4 h-4"></i>
+          Rincian Pesanan (Orders)
+        </button>
+        <button id="tab-btn-3" onclick="switchTab(3)" class="tab-btn px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 flex items-center gap-1.5">
+          <i data-lucide="dollar-sign" class="w-4 h-4"></i>
+          Biaya Iklan & Ops (Biaya_Lain)
+        </button>
+      </div>
+
+      <!-- TAB CONTENTS -->
+      <div class="p-5">
+
+        <!-- TAB 1: RINGKASAN PER TOKO -->
+        <div id="tab-content-1" class="tab-content">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-600">
+              <thead class="bg-slate-100 text-slate-700 uppercase font-bold text-[11px]">
+                <tr>
+                  <th class="p-3 rounded-l-lg">Nama Toko</th>
+                  <th class="p-3 text-center">Order</th>
+                  <th class="p-3 text-center">Qty</th>
+                  <th class="p-3 text-right">Omset Kotor</th>
+                  <th class="p-3 text-right">Potongan Shopee</th>
+                  <th class="p-3 text-right">Dana Cair</th>
+                  <th class="p-3 text-right">Total HPP</th>
+                  <th class="p-3 text-right">Iklan & Ops</th>
+                  <th class="p-3 text-right">Laba Bersih</th>
+                  <th class="p-3 text-center rounded-r-lg">Margin %</th>
+                </tr>
+              </thead>
+              <tbody id="table-store-summary" class="divide-y divide-slate-100">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 2: RINCIAN PESANAN (ORDERS) -->
+        <div id="tab-content-2" class="tab-content hidden space-y-4">
+          
+          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="relative w-full sm:w-72">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
+              <input type="text" id="search-order" onkeyup="renderOrdersTable()" placeholder="Cari Order SN atau SKU..." class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-shopee-500/20 focus:border-shopee-500">
+            </div>
+            <div class="text-xs text-slate-500">
+              Menampilkan <strong id="orders-count" class="text-slate-800">0</strong> pesanan
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-left text-xs text-slate-600">
+              <thead class="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] tracking-wider">
+                <tr>
+                  <th class="p-3">No. Pesanan (SN)</th>
+                  <th class="p-3">Toko</th>
+                  <th class="p-3">Tanggal</th>
+                  <th class="p-3 text-center">Status</th>
+                  <th class="p-3">Rincian SKU</th>
+                  <th class="p-3 text-center">Qty</th>
+                  <th class="p-3 text-right">Omset Kotor</th>
+                  <th class="p-3 text-right">Potongan</th>
+                  <th class="p-3 text-right">Dana Cair</th>
+                  <th class="p-3 text-right">HPP</th>
+                  <th class="p-3 text-right">Laba Order</th>
+                </tr>
+              </thead>
+              <tbody id="table-orders" class="divide-y divide-slate-100 font-mono text-[11px]">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: BIAYA IKLAN & OPERASIONAL -->
+        <div id="tab-content-3" class="tab-content hidden space-y-6">
+          
+          <!-- Quick Add Form -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <div class="flex items-center gap-2 font-bold text-xs text-slate-800">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-shopee-500"></i>
+              <span>Tambah Biaya Iklan / Operasional Baru</span>
+            </div>
+
+            <form id="form-biaya-lain" onsubmit="handleAddBiayaLain(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Tanggal</label>
+                <input type="date" id="input-biaya-tanggal" required class="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-shopee-500">
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Pilih Toko</label>
+                <select id="input-biaya-toko" required class="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-shopee-500">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Kategori Biaya</label>
+                <select id="input-biaya-kategori" required class="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-shopee-500">
+                  <option value="Iklan">Iklan (Shopee Ads)</option>
+                  <option value="Packing">Bahan Packing</option>
+                  <option value="Operasional">Operasional / Listrik</option>
+                  <option value="Gaji">Gaji Karyawan</option>
+                  <option value="Lainnya">Lain-lain</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Nominal (Rp)</label>
+                <input type="number" id="input-biaya-nominal" placeholder="Contoh: 150000" min="1" required class="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-shopee-500">
+              </div>
+
+              <div class="sm:col-span-2 lg:col-span-1 flex items-end">
+                <button type="submit" class="w-full bg-shopee-500 hover:bg-shopee-600 text-white font-semibold text-xs py-2 px-3 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1.5">
+                  <i data-lucide="check-circle" class="w-4 h-4"></i>
+                  Simpan Biaya
+                </button>
+              </div>
+
+              <div class="sm:col-span-2 lg:col-span-5">
+                <input type="text" id="input-biaya-keterangan" placeholder="Keterangan singkat (misal: Topup Ads 15 Nov)" class="w-full text-xs bg-white border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-shopee-500">
+              </div>
+            </form>
+          </div>
+
+          <!-- Table Biaya Lain -->
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-left text-xs text-slate-600">
+              <thead class="bg-slate-100 text-slate-700 uppercase font-bold text-[11px]">
+                <tr>
+                  <th class="p-3">Tanggal</th>
+                  <th class="p-3">Toko</th>
+                  <th class="p-3">Kategori</th>
+                  <th class="p-3">Keterangan</th>
+                  <th class="p-3 text-right">Nominal (Rp)</th>
+                  <th class="p-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="table-biaya-lain" class="divide-y divide-slate-100">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+    <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+      Dashboard Keuangan Shopee Multi-Toko &copy; 2026. Terintegrasi Shopee Open Platform API v2.
+    </div>
+  </footer>
+
+  <!-- API SETTINGS MODAL -->
+  <div id="api-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 border border-slate-100 animate-in fade-in zoom-in duration-150">
+      
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="server" class="w-5 h-5 text-shopee-500"></i>
+          <h3 class="font-bold text-slate-800 text-base">Pengaturan Koneksi API</h3>
+        </div>
+        <button onclick="closeApiModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-600">
+        <p>Masukkan URL Web App dari Google Apps Script kamu yang sudah dideploy (`/exec`):</p>
+        
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Google Apps Script Web App URL</label>
+          <input type="url" id="input-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-shopee-500/20 focus:border-shopee-500 font-mono text-[11px]">
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1.5 text-[11px]">
+          <div class="font-semibold text-slate-700">Format JSON yang Diharapkan:</div>
+          <p class="text-slate-500">Apps Script harus mengembalikan respon JSON saat dipanggil dengan query <code class="bg-slate-200 px-1 py-0.5 rounded text-slate-800">?action=getDashboardData</code>:</p>
+          <pre class="bg-slate-800 text-slate-100 p-2 rounded text-[10px] overflow-x-auto">
+{
+  "status": "success",
+  "orders": [
+    { "Order_SN": "...", "Nama_Toko": "...", "Omset_Kotor": 150000, ... }
+  ],
+  "biaya_lain": [
+    { "id": 1, "Tanggal": "2026-11-20", "Nominal": 50000, ... }
+  ]
+}</pre>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="useSimulatedData()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          Gunakan Mode Simulasi
+        </button>
+        <button onclick="saveApiUrlAndFetch()" class="px-4 py-2 text-xs font-semibold text-white bg-shopee-500 hover:bg-shopee-600 rounded-lg transition-colors shadow-sm shadow-shopee-500/30">
+          Simpan & Muat Data Live
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // ==========================================
+    // STATE MANAGEMENT
+    // ==========================================
+    let isLiveMode = false;
+    let gasUrl = localStorage.getItem('shopee_gas_url') || 'https://script.google.com/macros/s/AKfycbyMw2SCRpRGbNRLaEDAWRBiFziUP86dGrsQ65R8yjJiZ3_4mq8WeB2YhS9V5BX9mGzX8A/exec';
+
+    // Data Repositories
+    let rawOrders = [];
+    let rawBiayaLain = [];
+    let filteredOrders = [];
+    let filteredBiayaLain = [];
+
+    // Chart Instances
+    let chartTrendInstance = null;
+    let chartBreakdownInstance = null;
+    let chartStoresInstance = null;
+
+    // ==========================================
+    // SIMULATED DEMO DATA (2026-10-25 s/d 2026-11-24)
+    // ==========================================
+    const STORES_LIST = [
+      { id: '1001', name: 'Toko Utama Store' },
+      { id: '1002', name: 'Cabang Express ID' },
+      { id: '1003', name: 'Grosir Mantap Official' }
+    ];
+
+    function generateSimulatedData() {
+      const statuses = ['COMPLETED', 'COMPLETED', 'COMPLETED', 'COMPLETED', 'SHIPPED', 'PROCESSED', 'CANCELLED'];
+      const sampleSKUs = [
+        { sku: 'SKU-BAJU-RED x 2', qty: 2, price: 150000, hpp: 70000 },
+        { sku: 'SKU-SEPATU-42 x 1', qty: 1, price: 280000, hpp: 140000 },
+        { sku: 'SKU-TAS-BLACK x 1', qty: 1, price: 195000, hpp: 90000 },
+        { sku: 'SKU-CELANA-JEANS x 2', qty: 2, price: 220000, hpp: 110000 },
+        { sku: 'SKU-JAM-TANGAN x 1', qty: 1, price: 350000, hpp: 180000 }
+      ];
+
+      const orders = [];
+      const biayaLain = [];
+
+      // Generate ~25 Orders
+      const baseDate = new Date(2026, 10, 24); // 24 Nov 2026
+      let snCounter = 1001;
+
+      for (let i = 0; i < 26; i++) {
+        const store = STORES_LIST[i % STORES_LIST.length];
+        const dayOffset = Math.floor(i * 1.1);
+        const orderDate = new Date(baseDate.getTime() - (dayOffset * 24 * 60 * 60 * 1000));
+        const dateStr = orderDate.toISOString().split('T')[0];
+
+        const item = sampleSKUs[i % sampleSKUs.length];
+        const status = (i === 5 || i === 18) ? 'CANCELLED' : (i < 3 ? 'SHIPPED' : 'COMPLETED');
+        
+        let omset = item.price;
+        let adminFee = Math.round(omset * 0.065);
+        let serviceFee = Math.round(omset * 0.04);
+        let voucher = (i % 3 === 0) ? 10000 : 0;
+        let totalHpp = item.hpp + (item.qty * 3000); // HPP + packing
+        let escrow = omset - (adminFee + serviceFee + voucher);
+        let labaOrder = escrow - totalHpp;
+
+        // If CANCELLED, financials are 0
+        if (status === 'CANCELLED') {
+          omset = 0;
+          adminFee = 0;
+          serviceFee = 0;
+          voucher = 0;
+          totalHpp = 0;
+          escrow = 0;
+          labaOrder = 0;
+        }
+
+        orders.push({
+          Order_SN: `2611${dateStr.replace(/-/g,'').slice(4)}${snCounter++}`,
+          Shop_ID: store.id,
+          Nama_Toko: store.name,
+          Tanggal_Order: `${dateStr} 14:${(10 + i).toString().padStart(2, '0')}:00`,
+          Status: status,
+          SKU_List: item.sku,
+          Total_Qty: status === 'CANCELLED' ? 0 : item.qty,
+          Omset_Kotor: omset,
+          Biaya_Admin: adminFee,
+          Biaya_Layanan: serviceFee,
+          Voucher_Toko: voucher,
+          Dana_Cair_Escrow: escrow,
+          Total_HPP: totalHpp,
+          Laba_Kotor_Order: labaOrder
+        });
+      }
+
+      // Generate 8 Biaya Lain
+      const catList = ['Iklan', 'Packing', 'Operasional', 'Gaji'];
+      for (let j = 0; j < 8; j++) {
+        const store = STORES_LIST[j % STORES_LIST.length];
+        const dateOffset = j * 3;
+        const bDate = new Date(baseDate.getTime() - (dateOffset * 24 * 60 * 60 * 1000));
+        const cat = catList[j % catList.length];
+
+        let nominal = 150000;
+        if (cat === 'Iklan') nominal = 250000;
+        if (cat === 'Gaji') nominal = 600000;
+        if (cat === 'Packing') nominal = 85000;
+
+        biayaLain.push({
+          id: Date.now() + j,
+          Tanggal: bDate.toISOString().split('T')[0],
+          Shop_ID: store.id,
+          Nama_Toko: store.name,
+          Kategori: cat,
+          Nominal: nominal,
+          Keterangan: `Biaya ${cat} - Periode Nov 2026`
+        });
+      }
+
+      return { orders, biayaLain };
+    }
+
+    // ==========================================
+    // INIT & EVENT LISTENERS
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      initStoreDropdowns();
+      setDefaultDates();
+
+      // Check URL or fallback to demo
+      if (gasUrl) {
+        document.getElementById('input-gas-url').value = gasUrl;
+        fetchLiveData();
+      } else {
+        useSimulatedData();
+      }
+    });
+
+    function initStoreDropdowns() {
+      const filterStoreSelect = document.getElementById('filter-store');
+      const inputBiayaTokoSelect = document.getElementById('input-biaya-toko');
+
+      STORES_LIST.forEach(s => {
+        const opt1 = document.createElement('option');
+        opt1.value = s.name;
+        opt1.textContent = s.name;
+        filterStoreSelect.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = s.name;
+        opt2.textContent = s.name;
+        inputBiayaTokoSelect.appendChild(opt2);
+      });
+    }
+
+    function setDefaultDates() {
+      const end = new Date(2026, 10, 24); // 24 Nov 2026
+      const start = new Date(2026, 9, 25); // 30 days back
+
+      document.getElementById('filter-end-date').value = end.toISOString().split('T')[0];
+      document.getElementById('filter-start-date').value = start.toISOString().split('T')[0];
+      document.getElementById('input-biaya-tanggal').value = end.toISOString().split('T')[0];
+    }
+
+    function setDatePreset(preset) {
+      const end = new Date(2026, 10, 24);
+      let start = new Date(2026, 10, 24);
+
+      if (preset === 7) {
+        start.setDate(end.getDate() - 7);
+      } else if (preset === 30) {
+        start.setDate(end.getDate() - 30);
+      } else if (preset === 'all') {
+        start = new Date(2020, 0, 1);
+      }
+
+      document.getElementById('filter-start-date').value = start.toISOString().split('T')[0];
+      document.getElementById('filter-end-date').value = end.toISOString().split('T')[0];
+      applyFilters();
+    }
+
+    // ==========================================
+    // DATA FETCHING & MODES
+    // ==========================================
+    function useSimulatedData() {
+      isLiveMode = false;
+      updateBadge();
+      const demo = generateSimulatedData();
+      rawOrders = demo.orders;
+      rawBiayaLain = demo.biayaLain;
+      closeApiModal();
+      applyFilters();
+      showToast('Menggunakan data simulasi', 'info');
+    }
+
+    async function fetchLiveData() {
+      if (!gasUrl) {
+        openApiModal();
+        return;
+      }
+
+      showToast('Memuat data live dari Apps Script...', 'info');
+      try {
+        const res = await fetch(`${gasUrl}?action=getDashboardData`);
+        const json = await res.json();
+
+        if (json && json.status === 'success') {
+          rawOrders = json.orders || [];
+          rawBiayaLain = json.biaya_lain || [];
+          isLiveMode = true;
+          updateBadge();
+          closeApiModal();
+          applyFilters();
+          showToast('Data live berhasil diperbarui!', 'success');
+        } else {
+          throw new Error(json.message || 'Respon API tidak valid');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal terhubung ke Apps Script. Kembali ke simulasi.', 'error');
+        useSimulatedData();
+      }
+    }
+
+    function saveApiUrlAndFetch() {
+      const val = document.getElementById('input-gas-url').value.trim();
+      if (!val) {
+        showToast('Isi URL Web App Apps Script!', 'error');
+        return;
+      }
+      gasUrl = val;
+      localStorage.setItem('shopee_gas_url', gasUrl);
+      fetchLiveData();
+    }
+
+    function updateBadge() {
+      const badge = document.getElementById('connection-badge');
+      if (isLiveMode) {
+        badge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Live Apps Script`;
+      } else {
+        badge.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> Mode Simulasi`;
+      }
+    }
+
+    // ==========================================
+    // FILTERING LOGIC
+    // ==========================================
+    function applyFilters() {
+      const storeVal = document.getElementById('filter-store').value;
+      const statusVal = document.getElementById('filter-status').value;
+      const startDateVal = document.getElementById('filter-start-date').value;
+      const endDateVal = document.getElementById('filter-end-date').value;
+
+      filteredOrders = rawOrders.filter(o => {
+        // Store filter
+        if (storeVal !== 'ALL' && o.Nama_Toko !== storeVal) return false;
+        
+        // Status filter
+        if (statusVal === 'ALL') {
+          if (o.Status === 'CANCELLED') return false; // Default excludes cancelled in general stats
+        } else {
+          if (o.Status !== statusVal) return false;
+        }
+
+        // Date filter
+        const orderDate = o.Tanggal_Order.split(' ')[0];
+        if (startDateVal && orderDate < startDateVal) return false;
+        if (endDateVal && orderDate > endDateVal) return false;
+
+        return true;
+      });
+
+      filteredBiayaLain = rawBiayaLain.filter(b => {
+        if (storeVal !== 'ALL' && b.Nama_Toko !== storeVal) return false;
+        if (startDateVal && b.Tanggal < startDateVal) return false;
+        if (endDateVal && b.Tanggal > endDateVal) return false;
+        return true;
+      });
+
+      renderDashboard();
+    }
+
+    // ==========================================
+    // DASHBOARD RENDERING
+    // ==========================================
+    function renderDashboard() {
+      renderKPIs();
+      renderCharts();
+      renderStoreSummaryTable();
+      renderOrdersTable();
+      renderBiayaLainTable();
+    }
+
+    function formatRp(val) {
+      return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
+    }
+
+    function renderKPIs() {
+      let totalOmset = 0;
+      let totalOrders = filteredOrders.length;
+      let totalQty = 0;
+      let totalAdmin = 0;
+      let totalLayanan = 0;
+      let totalVoucher = 0;
+      let totalEscrow = 0;
+      let totalHPP = 0;
+
+      filteredOrders.forEach(o => {
+        totalOmset += Number(o.Omset_Kotor || 0);
+        totalQty += Number(o.Total_Qty || 0);
+        totalAdmin += Number(o.Biaya_Admin || 0);
+        totalLayanan += Number(o.Biaya_Layanan || 0);
+        totalVoucher += Number(o.Voucher_Toko || 0);
+        totalEscrow += Number(o.Dana_Cair_Escrow || 0);
+        totalHPP += Number(o.Total_HPP || 0);
+      });
+
+      let totalBiayaLain = 0;
+      filteredBiayaLain.forEach(b => {
+        totalBiayaLain += Number(b.Nominal || 0);
+      });
+
+      const totalPotongan = totalAdmin + totalLayanan + totalVoucher;
+      const potonganPct = totalOmset > 0 ? ((totalPotongan / totalOmset) * 100).toFixed(1) : 0;
+
+      const labaBersih = totalEscrow - totalHPP - totalBiayaLain;
+      const netMarginPct = totalOmset > 0 ? ((labaBersih / totalOmset) * 100).toFixed(1) : 0;
+
+      // Update DOM
+      document.getElementById('kpi-omset').textContent = formatRp(totalOmset);
+      document.getElementById('kpi-total-orders').textContent = totalOrders;
+      document.getElementById('kpi-total-qty').textContent = totalQty;
+
+      document.getElementById('kpi-potongan').textContent = formatRp(totalPotongan);
+      document.getElementById('kpi-potongan-pct').textContent = `${potonganPct}%`;
+
+      document.getElementById('kpi-escrow').textContent = formatRp(totalEscrow);
+      document.getElementById('kpi-hpp').textContent = formatRp(totalHPP);
+      document.getElementById('kpi-biaya-lain').textContent = formatRp(totalBiayaLain);
+
+      const kpiLabaEl = document.getElementById('kpi-laba-bersih');
+      const marginPctEl = document.getElementById('kpi-margin-pct');
+      const cardLaba = document.getElementById('card-laba-bersih');
+      const iconLabaBg = document.getElementById('icon-laba-bg');
+
+      kpiLabaEl.textContent = formatRp(labaBersih);
+      marginPctEl.textContent = `${netMarginPct}%`;
+
+      if (labaBersih >= 0) {
+        kpiLabaEl.className = 'text-lg font-bold text-emerald-600';
+        marginPctEl.className = 'text-emerald-600 font-bold';
+        iconLabaBg.className = 'p-2 bg-emerald-50 text-emerald-600 rounded-lg';
+      } else {
+        kpiLabaEl.className = 'text-lg font-bold text-rose-600';
+        marginPctEl.className = 'text-rose-600 font-bold';
+        iconLabaBg.className = 'p-2 bg-rose-50 text-rose-600 rounded-lg';
+      }
+    }
+
+    // ==========================================
+    // CHARTS RENDERING (CHART.JS)
+    // ==========================================
+    function renderCharts() {
+      renderTrendChart();
+      renderBreakdownChart();
+      renderStoresChart();
+    }
+
+    function renderTrendChart() {
+      const ctx = document.getElementById('chart-trend').getContext('2d');
+      if (chartTrendInstance) chartTrendInstance.destroy();
+
+      // Group orders & expenses by date
+      const dateMap = {};
+      filteredOrders.forEach(o => {
+        const d = o.Tanggal_Order.split(' ')[0];
+        if (!dateMap[d]) dateMap[d] = { omset: 0, escrow: 0, hpp: 0, laba: 0 };
+        dateMap[d].omset += Number(o.Omset_Kotor || 0);
+        dateMap[d].escrow += Number(o.Dana_Cair_Escrow || 0);
+        dateMap[d].hpp += Number(o.Total_HPP || 0);
+      });
+
+      filteredBiayaLain.forEach(b => {
+        const d = b.Tanggal;
+        if (!dateMap[d]) dateMap[d] = { omset: 0, escrow: 0, hpp: 0, laba: 0 };
+        dateMap[d].laba -= Number(b.Nominal || 0);
+      });
+
+      const sortedDates = Object.keys(dateMap).sort();
+      const labels = sortedDates.map(d => d.slice(5)); // MM-DD
+      const omsetData = sortedDates.map(d => dateMap[d].omset);
+      const escrowData = sortedDates.map(d => dateMap[d].escrow);
+      const labaData = sortedDates.map(d => (dateMap[d].escrow - dateMap[d].hpp + dateMap[d].laba));
+
+      chartTrendInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Omset Kotor',
+              data: omsetData,
+              backgroundColor: 'rgba(59, 130, 246, 0.4)',
+              borderColor: '#3b82f6',
+              borderWidth: 1,
+              borderRadius: 4
+            },
+            {
+              label: 'Dana Cair (Escrow)',
+              data: escrowData,
+              backgroundColor: 'rgba(16, 185, 129, 0.5)',
+              borderColor: '#10b981',
+              borderWidth: 1,
+              borderRadius: 4
+            },
+            {
+              label: 'Laba Bersih',
+              type: 'line',
+              data: labaData,
+              borderColor: '#ee4d2d',
+              backgroundColor: '#ee4d2d',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return context.dataset.label + ': ' + formatRp(context.raw);
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              ticks: {
+                callback: function(value) { return 'Rp ' + (value / 1000) + 'k'; },
+                font: { size: 10 }
+              },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              ticks: { font: { size: 10 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function renderBreakdownChart() {
+      const ctx = document.getElementById('chart-breakdown').getContext('2d');
+      if (chartBreakdownInstance) chartBreakdownInstance.destroy();
+
+      let totalHpp = 0;
+      let totalPotongan = 0;
+      let totalEscrow = 0;
+      filteredOrders.forEach(o => {
+        totalHpp += Number(o.Total_HPP || 0);
+        totalPotongan += Number(o.Biaya_Admin || 0) + Number(o.Biaya_Layanan || 0) + Number(o.Voucher_Toko || 0);
+        totalEscrow += Number(o.Dana_Cair_Escrow || 0);
+      });
+
+      let totalBiayaLain = 0;
+      filteredBiayaLain.forEach(b => totalBiayaLain += Number(b.Nominal || 0));
+
+      const labaBersih = Math.max(0, totalEscrow - totalHpp - totalBiayaLain);
+
+      chartBreakdownInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Total HPP', 'Potongan Shopee', 'Iklan & Ops', 'Laba Bersih'],
+          datasets: [{
+            data: [totalHpp, totalPotongan, totalBiayaLain, labaBersih],
+            backgroundColor: ['#a855f7', '#f97316', '#f43f5e', '#10b981'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return context.label + ': ' + formatRp(context.raw);
+                }
+              }
+            }
+          },
+          cutout: '65%'
+        }
+      });
+    }
+
+    function renderStoresChart() {
+      const ctx = document.getElementById('chart-stores').getContext('2d');
+      if (chartStoresInstance) chartStoresInstance.destroy();
+
+      const storeStats = {};
+      STORES_LIST.forEach(s => {
+        storeStats[s.name] = { omset: 0, escrow: 0, hpp: 0, biayaOps: 0 };
+      });
+
+      filteredOrders.forEach(o => {
+        if (storeStats[o.Nama_Toko]) {
+          storeStats[o.Nama_Toko].omset += Number(o.Omset_Kotor || 0);
+          storeStats[o.Nama_Toko].escrow += Number(o.Dana_Cair_Escrow || 0);
+          storeStats[o.Nama_Toko].hpp += Number(o.Total_HPP || 0);
+        }
+      });
+
+      filteredBiayaLain.forEach(b => {
+        if (storeStats[b.Nama_Toko]) {
+          storeStats[b.Nama_Toko].biayaOps += Number(b.Nominal || 0);
+        }
+      });
+
+      const labels = Object.keys(storeStats);
+      const omsetData = labels.map(l => storeStats[l].omset);
+      const labaData = labels.map(l => (storeStats[l].escrow - storeStats[l].hpp - storeStats[l].biayaOps));
+
+      chartStoresInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Omset Kotor',
+              data: omsetData,
+              backgroundColor: '#3b82f6',
+              borderRadius: 4
+            },
+            {
+              label: 'Laba Bersih',
+              data: labaData,
+              backgroundColor: '#10b981',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: function(context) { return context.dataset.label + ': ' + formatRp(context.raw); }
+              }
+            }
+          },
+          scales: {
+            y: {
+              ticks: { callback: function(val) { return 'Rp ' + (val/1000) + 'k'; }, font: { size: 10 } },
+              grid: { color: '#f1f5f9' }
+            },
+            x: { ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // TABLES RENDERING
+    // ==========================================
+    function renderStoreSummaryTable() {
+      const tbody = document.getElementById('table-store-summary');
+      tbody.innerHTML = '';
+
+      const storeMap = {};
+      STORES_LIST.forEach(s => {
+        storeMap[s.name] = { orders: 0, qty: 0, omset: 0, potongan: 0, escrow: 0, hpp: 0, biayaOps: 0 };
+      });
+
+      filteredOrders.forEach(o => {
+        if (storeMap[o.Nama_Toko]) {
+          storeMap[o.Nama_Toko].orders += 1;
+          storeMap[o.Nama_Toko].qty += Number(o.Total_Qty || 0);
+          storeMap[o.Nama_Toko].omset += Number(o.Omset_Kotor || 0);
+          storeMap[o.Nama_Toko].potongan += Number(o.Biaya_Admin || 0) + Number(o.Biaya_Layanan || 0) + Number(o.Voucher_Toko || 0);
+          storeMap[o.Nama_Toko].escrow += Number(o.Dana_Cair_Escrow || 0);
+          storeMap[o.Nama_Toko].hpp += Number(o.Total_HPP || 0);
+        }
+      });
+
+      filteredBiayaLain.forEach(b => {
+        if (storeMap[b.Nama_Toko]) {
+          storeMap[b.Nama_Toko].biayaOps += Number(b.Nominal || 0);
+        }
+      });
+
+      Object.keys(storeMap).forEach(name => {
+        const d = storeMap[name];
+        const labaBersih = d.escrow - d.hpp - d.biayaOps;
+        const marginPct = d.omset > 0 ? ((labaBersih / d.omset) * 100).toFixed(1) : '0.0';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition-colors';
+        tr.innerHTML = `
+          <td class="p-3 font-bold text-slate-800">${name}</td>
+          <td class="p-3 text-center">${d.orders}</td>
+          <td class="p-3 text-center">${d.qty}</td>
+          <td class="p-3 text-right font-medium">${formatRp(d.omset)}</td>
+          <td class="p-3 text-right text-orange-600">${formatRp(d.potongan)}</td>
+          <td class="p-3 text-right text-emerald-700 font-medium">${formatRp(d.escrow)}</td>
+          <td class="p-3 text-right text-purple-700">${formatRp(d.hpp)}</td>
+          <td class="p-3 text-right text-rose-600">${formatRp(d.biayaOps)}</td>
+          <td class="p-3 text-right font-bold ${labaBersih >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatRp(labaBersih)}</td>
+          <td class="p-3 text-center font-bold ${labaBersih >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${marginPct}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderOrdersTable() {
+      const tbody = document.getElementById('table-orders');
+      const searchQuery = document.getElementById('search-order').value.toLowerCase();
+      tbody.innerHTML = '';
+
+      const ordersToDisplay = filteredOrders.filter(o => {
+        if (!searchQuery) return true;
+        return (o.Order_SN && o.Order_SN.toLowerCase().includes(searchQuery)) ||
+               (o.SKU_List && o.SKU_List.toLowerCase().includes(searchQuery));
+      });
+
+      document.getElementById('orders-count').textContent = ordersToDisplay.length;
+
+      ordersToDisplay.forEach(o => {
+        const totalPotongan = Number(o.Biaya_Admin || 0) + Number(o.Biaya_Layanan || 0) + Number(o.Voucher_Toko || 0);
+        
+        let statusBadgeClass = 'bg-slate-100 text-slate-700';
+        if (o.Status === 'COMPLETED') statusBadgeClass = 'bg-emerald-100 text-emerald-800';
+        if (o.Status === 'SHIPPED') statusBadgeClass = 'bg-blue-100 text-blue-800';
+        if (o.Status === 'PROCESSED') statusBadgeClass = 'bg-amber-100 text-amber-800';
+        if (o.Status === 'CANCELLED') statusBadgeClass = 'bg-rose-100 text-rose-800';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition-colors';
+        tr.innerHTML = `
+          <td class="p-3 font-semibold text-slate-800">${o.Order_SN}</td>
+          <td class="p-3 font-sans text-xs">${o.Nama_Toko}</td>
+          <td class="p-3 font-sans text-xs text-slate-500">${o.Tanggal_Order.split(' ')[0]}</td>
+          <td class="p-3 text-center">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${statusBadgeClass}">${o.Status}</span>
+          </td>
+          <td class="p-3 font-sans text-xs max-w-xs truncate" title="${o.SKU_List}">${o.SKU_List}</td>
+          <td class="p-3 text-center font-sans text-xs">${o.Total_Qty}</td>
+          <td class="p-3 text-right font-medium">${formatRp(o.Omset_Kotor)}</td>
+          <td class="p-3 text-right text-orange-600" title="Admin: ${formatRp(o.Biaya_Admin)} | Layanan: ${formatRp(o.Biaya_Layanan)} | Voucher: ${formatRp(o.Voucher_Toko)}">
+            ${formatRp(totalPotongan)}
+          </td>
+          <td class="p-3 text-right text-emerald-700 font-medium">${formatRp(o.Dana_Cair_Escrow)}</td>
+          <td class="p-3 text-right text-purple-700">${formatRp(o.Total_HPP)}</td>
+          <td class="p-3 text-right font-bold ${o.Laba_Kotor_Order >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+            ${formatRp(o.Laba_Kotor_Order)}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderBiayaLainTable() {
+      const tbody = document.getElementById('table-biaya-lain');
+      tbody.innerHTML = '';
+
+      filteredBiayaLain.forEach(b => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition-colors';
+        tr.innerHTML = `
+          <td class="p-3 font-medium">${b.Tanggal}</td>
+          <td class="p-3">${b.Nama_Toko}</td>
+          <td class="p-3">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+              ${b.Kategori}
+            </span>
+          </td>
+          <td class="p-3 text-slate-500">${b.Keterangan || '-'}</td>
+          <td class="p-3 text-right font-bold text-rose-600">${formatRp(b.Nominal)}</td>
+          <td class="p-3 text-center">
+            <button onclick="deleteBiayaLain(${b.id})" class="p-1 text-slate-400 hover:text-rose-600 transition-colors">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      lucide.createIcons();
+    }
+
+    // ==========================================
+    // ACTION HANDLERS
+    // ==========================================
+    function handleAddBiayaLain(e) {
+      e.preventDefault();
+      const tanggal = document.getElementById('input-biaya-tanggal').value;
+      const toko = document.getElementById('input-biaya-toko').value;
+      const kategori = document.getElementById('input-biaya-kategori').value;
+      const nominal = Number(document.getElementById('input-biaya-nominal').value);
+      const keterangan = document.getElementById('input-biaya-keterangan').value;
+
+      const newExpense = {
+        id: Date.now(),
+        Tanggal: tanggal,
+        Shop_ID: STORES_LIST.find(s => s.name === toko)?.id || '1001',
+        Nama_Toko: toko,
+        Kategori: kategori,
+        Nominal: nominal,
+        Keterangan: keterangan
+      };
+
+      rawBiayaLain.unshift(newExpense);
+      document.getElementById('input-biaya-nominal').value = '';
+      document.getElementById('input-biaya-keterangan').value = '';
+      
+      applyFilters();
+      showToast('Biaya operasional berhasil ditambahkan!', 'success');
+    }
+
+    function deleteBiayaLain(id) {
+      rawBiayaLain = rawBiayaLain.filter(b => b.id !== id);
+      applyFilters();
+      showToast('Data biaya berhasil dihapus', 'info');
+    }
+
+    function switchTab(idx) {
+      document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+        if (i === idx - 1) {
+          btn.className = 'tab-btn px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 border-shopee-500 text-shopee-600 bg-white shadow-sm flex items-center gap-1.5';
+        } else {
+          btn.className = 'tab-btn px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-100 flex items-center gap-1.5';
+        }
+      });
+
+      document.querySelectorAll('.tab-content').forEach((content, i) => {
+        if (i === idx - 1) {
+          content.classList.remove('hidden');
+        } else {
+          content.classList.add('hidden');
+        }
+      });
+    }
+
+    // Export CSV
+    function exportToCSV() {
+      if (!filteredOrders.length) {
+        showToast('Tidak ada data pesanan untuk di-export!', 'error');
+        return;
+      }
+
+      const headers = ['Order_SN', 'Nama_Toko', 'Tanggal_Order', 'Status', 'SKU_List', 'Total_Qty', 'Omset_Kotor', 'Biaya_Admin', 'Biaya_Layanan', 'Voucher_Toko', 'Dana_Cair_Escrow', 'Total_HPP', 'Laba_Kotor_Order'];
+      
+      let csvContent = "data:text/csv;charset=utf-8," + headers.join(",") + "\n";
+      
+      filteredOrders.forEach(o => {
+        const row = [
+          `"${o.Order_SN}"`,
+          `"${o.Nama_Toko}"`,
+          `"${o.Tanggal_Order}"`,
+          `"${o.Status}"`,
+          `"${(o.SKU_List || '').replace(/"/g, '""')}"`,
+          o.Total_Qty,
+          o.Omset_Kotor,
+          o.Biaya_Admin,
+          o.Biaya_Layanan,
+          o.Voucher_Toko,
+          o.Dana_Cair_Escrow,
+          o.Total_HPP,
+          o.Laba_Kotor_Order
+        ];
+        csvContent += row.join(",") + "\n";
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `Order_Shopee_Filtered_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showToast('Export CSV berhasil diunduh!', 'success');
+    }
+
+    // Modal Controls
+    function openApiModal() {
+      document.getElementById('api-modal').classList.remove('hidden');
+    }
+
+    function closeApiModal() {
+      document.getElementById('api-modal').classList.add('hidden');
+    }
+
+    // Toast Notifications
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      let bg = 'bg-slate-800 text-white';
+      if (type === 'success') bg = 'bg-emerald-600 text-white';
+      if (type === 'error') bg = 'bg-rose-600 text-white';
+
+      toast.className = `px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto flex items-center gap-2 ${bg}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 10);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
