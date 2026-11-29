@@ -1198,30 +1198,66 @@
     // ==========================================
     // ACTION HANDLERS
     // ==========================================
-    function handleAddBiayaLain(e) {
+   async function handleAddBiayaLain(e) {
       e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalBtnHTML = submitBtn.innerHTML;
+
       const tanggal = document.getElementById('input-biaya-tanggal').value;
       const toko = document.getElementById('input-biaya-toko').value;
       const kategori = document.getElementById('input-biaya-kategori').value;
       const nominal = Number(document.getElementById('input-biaya-nominal').value);
-      const keterangan = document.getElementById('input-biaya-keterangan').value;
+      const keterangan = document.getElementById('input-biaya-keterangan').value.trim();
 
       const newExpense = {
+        action: 'addBiayaLain',
         id: Date.now(),
         Tanggal: tanggal,
-        Shop_ID: STORES_LIST.find(s => s.name === toko)?.id || '1001',
+        Shop_ID: STORES_LIST.find(s => s.name === toko)?.id || '',
         Nama_Toko: toko,
         Kategori: kategori,
         Nominal: nominal,
         Keterangan: keterangan
       };
 
-      rawBiayaLain.unshift(newExpense);
-      document.getElementById('input-biaya-nominal').value = '';
-      document.getElementById('input-biaya-keterangan').value = '';
-      
-      applyFilters();
-      showToast('Biaya operasional berhasil ditambahkan!', 'success');
+      // Jika sedang Mode Simulasi, simpan sementara di browser saja
+      if (!isLiveMode || !gasUrl) {
+        rawBiayaLain.unshift(newExpense);
+        document.getElementById('input-biaya-nominal').value = '';
+        document.getElementById('input-biaya-keterangan').value = '';
+        applyFilters();
+        showToast('Biaya ditambahkan (Mode Simulasi)', 'info');
+        return;
+      }
+
+      // Mode Live: kirim ke Google Apps Script (tab Biaya_Lain)
+      try {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = 'Menyimpan...';
+
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(newExpense)
+        });
+        const json = await res.json();
+
+        if (json && json.status === 'success') {
+          rawBiayaLain.unshift(newExpense);
+          document.getElementById('input-biaya-nominal').value = '';
+          document.getElementById('input-biaya-keterangan').value = '';
+          applyFilters();
+          showToast('Biaya berhasil disimpan ke Google Sheets!', 'success');
+        } else {
+          throw new Error(json.message || 'Gagal menyimpan ke Sheets');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal menyimpan ke Google Sheets: ' + err.message, 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHTML;
+      }
     }
 
     function deleteBiayaLain(id) {
